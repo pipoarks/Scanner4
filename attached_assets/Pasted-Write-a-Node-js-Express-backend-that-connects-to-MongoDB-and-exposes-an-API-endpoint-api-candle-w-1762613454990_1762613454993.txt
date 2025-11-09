@@ -1,0 +1,121 @@
+Write a Node.js (Express) backend that connects to MongoDB and exposes an API endpoint /api/candle with the following logic:
+
+The MongoDB collection stores stock candle data in this format:
+
+{
+  "_id": "690c621ccb9ac0365ab7555b",
+  "symbol": "NSE:ZYDUSLIFE-EQ",
+  "resolution": "5m",
+  "time": "2025-09-01 09:15:00",
+  "open": 988,
+  "high": 993.95,
+  "low": 987,
+  "close": 991.75,
+  "volume": 52948,
+  "symbolNumber": 1
+}
+
+
+API Requirements:
+
+Endpoint: GET /api/candle
+
+Query parameters:
+
+symbol (e.g. NSE:YESBANK-EQ)
+
+date (YYYY-MM-DD format, e.g. 2025-09-30)
+
+candle (integer — candle number starting from 1 = market open candle)
+
+resolution (default 5m)
+
+market_open (optional, default 09:15)
+
+Logic:
+
+Parse date, candle, and resolution parameters.
+
+Determine the candle’s time offset:
+
+target_time = date + market_open + (candle - 1) * interval
+
+
+Example: if resolution=5m and candle=75, the target time is 09:15 + (75-1)*5min = 15:30.
+
+Format target time as a string YYYY-MM-DD HH:MM:SS.
+
+Query MongoDB for a document matching:
+
+{ symbol, resolution, time: target_time }
+
+
+If not found, use a regex fallback to match the minute prefix:
+
+{ symbol, resolution, time: { $regex: /^YYYY-MM-DD HH:MM/ } }
+
+
+Return 404 if no candle is found; otherwise return the matching document and the computed target time.
+
+Example request:
+
+GET http://localhost:5000/api/candle?symbol=NSE:YESBANK-EQ&date=2025-09-30&candle=75&resolution=5m
+
+
+Expected behavior:
+
+The server calculates that candle=75 corresponds to 15:30 on 2025-09-30.
+
+It queries MongoDB for:
+
+{ symbol: "NSE:YESBANK-EQ", resolution: "5m", time: "2025-09-30 15:30:00" }
+
+
+Returns the matching candle document as JSON if found.
+
+Extra requirements:
+
+Use dotenv to load Mongo credentials from .env.
+
+Use cors() to allow frontend access from http://localhost:5173.
+
+Handle missing params and invalid dates gracefully (return 400).
+
+Return JSON with { found, target, doc } on success, or { error } on failure.
+
+🧩 Example Output (expected code)
+
+When you run that prompt, the model should generate something like this:
+
+app.get("/api/candle", async (req, res) => {
+  const { symbol, date, candle, resolution = "5m", market_open = "09:15" } = req.query;
+  // compute target datetime...
+  // build Mongo query...
+  // return JSON response...
+});
+
+🧪 Test Example
+
+After deployment or local run:
+
+curl "http://localhost:5000/api/candle?symbol=NSE:YESBANK-EQ&date=2025-09-30&candle=75&resolution=5m"
+
+
+✅ Expected Response:
+
+{
+  "found": true,
+  "target": "2025-09-30 15:30:00",
+  "doc": {
+    "_id": "690c621ccb9ac0365ab7555e",
+    "symbol": "NSE:YESBANK-EQ",
+    "resolution": "5m",
+    "time": "2025-09-30 15:30:00",
+    "open": 991,
+    "high": 997,
+    "low": 990.6,
+    "close": 996,
+    "volume": 71726,
+    "symbolNumber": 1
+  }
+}
